@@ -611,7 +611,7 @@ pub static REWRITE: &[Rewrite] = &[
         when: Some("network のポート (port 8082 など) を指す場合"),
         keep: &[],
         note: Some(concat!(
-            "入口、出口、読み口のような語は残る。network のポートは「口」と呼ばずに「ポート」と書く\n",
+            "入口、出口、窓口のような語は残る。network のポートは「口」と呼ばずに「ポート」と書く\n",
             "(2026-10-25T15:52Z 操作者の用語裁定)。\n",
         )),
     },
