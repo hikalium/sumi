@@ -260,11 +260,13 @@ fn sumi_own_documents_and_comments_pass() {
     let mut failures = String::new();
     let anti_cases = root.join("anti-cases");
     // tests/disclaimer/ は免責の検出のベンチマークの例文で、検出を期待する文を含む。
-    // tests/disclaimer_bench.rs が 1 文ずつ判定を検査する
+    // tests/disclaimer_bench.rs が 1 文ずつ判定を検査する。tests/pairs/ の不自然な文章も検出を期待し、
+    // tests/pairs.rs が対ごとに検査する
     let disclaimer = root.join("tests").join("disclaimer");
+    let pairs = root.join("tests").join("pairs");
     for path in files
         .iter()
-        .filter(|p| p.parent() != Some(disclaimer.as_path()))
+        .filter(|p| p.parent() != Some(disclaimer.as_path()) && p.parent() != Some(pairs.as_path()))
     {
         let r = sumi(&["--check-only", "--file", path.to_str().unwrap()], b"");
         let expected = i32::from(
