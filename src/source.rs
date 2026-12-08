@@ -116,8 +116,8 @@ pub fn lean_comments(src: &str) -> String {
             } else {
                 i += 1;
             }
-        } else if c == '\'' && !ident_char(&chars, i) {
-            // 識別子の中の `'` (`h'`) は文字リテラルではない
+        } else if c == '\'' && !ident_char(&chars, i) && (i == 0 || chars[i - 1] != '\'') {
+            // 識別子の中の `'` (`h'` と `h''`) は文字リテラルではない
             i = skip_char_or_lifetime(&chars, i);
         } else {
             i += 1;
@@ -376,7 +376,7 @@ mod tests {
 
     #[test]
     fn lean_keeps_only_comment_text_at_the_same_positions() {
-        let src = "/-\n  条項 /- 入れ子 -/ 続き\n-/\n/-- 説明 -/\ndef f (h' : Nat) : String := \"-- 交点\" -- 行末\n/-! 文書 -/\nlet c := '\"' -- 本文\n";
+        let src = "/-\n  条項 /- 入れ子 -/ 続き\n-/\n/-- 説明 -/\ndef f (h' h'' : Nat) : String := \"-- 交点\" -- 行末\n/-! 文書 -/\nlet c := '\"' -- 本文\n";
         let out = lean_comments(src);
         let lines: Vec<String> = out.lines().map(squeezed).collect();
         assert_eq!(out.lines().count(), src.lines().count());
