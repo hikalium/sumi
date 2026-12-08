@@ -27,8 +27,9 @@ usage: sumi [--file PATH] [--lang markdown|rust|lean|html] [--check-only | --sil
   sumi --silent, -q   Check, printing nothing to stdout; only the exit code tells the result.
   sumi --file PATH, -f PATH
                       Read the document from PATH instead of stdin.
-  sumi --lang LANG    Read the input as LANG: markdown, rust, lean or html. With rust and
-                      lean, only comments are checked, with the same rules as documents.
+  sumi --lang LANG    Read the input as LANG: markdown, rust, lean or html. With rust, only
+                      comments are checked; with lean, comments and string literals, with
+                      the same rules as documents.
                       With html, the text of the elements and the values of the
                       aria-label, title and alt attributes are checked; tags, other
                       attribute values, comments, character references and the contents
@@ -113,7 +114,7 @@ enum Lang {
     Markdown,
     /// Rust のソースとして読み、コメントだけを検査する
     Rust,
-    /// Lean のソースとして読み、コメントだけを検査する
+    /// Lean のソースとして読み、コメントと文字列リテラルを検査する
     Lean,
     /// HTML として読み、要素の本文と人が読む属性値だけを検査する
     Html,
@@ -232,7 +233,7 @@ fn check(out: &mut impl Write, opts: CheckOptions) -> Result<i32, String> {
             (comments, layout)
         }
         Lang::Lean => {
-            let comments = source::lean_comments(&src);
+            let comments = source::lean_prose(&src);
             let layout = mixed::Layout::lean(&src, &comments);
             (comments, layout)
         }

@@ -67,10 +67,10 @@ pub fn rust_comments(src: &str) -> String {
     out.into_iter().collect()
 }
 
-/// Lean のソースから、コメント (`--`、入れ子を含む `/- -/`、doc comment の `/-- -/` と `/-! -/`) の
-/// 中の文字だけを残し、それ以外 (コード、文字列リテラル、文字リテラル、コメントの記号自身) を空白にした
-/// 本文を返す。
-pub fn lean_comments(src: &str) -> String {
+/// Lean のソースから、コメント (`--`、入れ子を含む `/- -/`、doc comment の `/-- -/` と `/-! -/`) と
+/// 文字列リテラルの中の文字だけを残し、それ以外 (コード、文字リテラル、コメントの記号自身、エスケープ) を
+/// 空白にした本文を返す。Lean の文字列には、裁定の decision のような人が読む日本語の文が入る。
+pub fn lean_prose(src: &str) -> String {
     let chars: Vec<char> = src.chars().collect();
     let mut out: Vec<char> = chars
         .iter()
@@ -108,7 +108,20 @@ pub fn lean_comments(src: &str) -> String {
             }
             i = j;
         } else if c == '"' {
-            i = skip_string(&chars, i + 1);
+            // 文字列リテラルの中身も本文として残す。Lean では裁定の decision や理由のような日本語の文が文字列に入る。
+            // エスケープ (`\n`、`\"`) は空白にする。
+            let mut j = i + 1;
+            while j < chars.len() && chars[j] != '"' {
+                if chars[j] == '\\' {
+                    j += 2;
+                } else {
+                    if chars[j] != '\n' {
+                        out[j] = chars[j];
+                    }
+                    j += 1;
+                }
+            }
+            i = j + 1;
         } else if c == 'r' && !ident_char(&chars, i) {
             let hashes = chars[i + 1..].iter().take_while(|&&h| h == '#').count();
             if chars.get(i + 1 + hashes) == Some(&'"') {
@@ -375,9 +388,9 @@ mod tests {
     }
 
     #[test]
-    fn lean_keeps_only_comment_text_at_the_same_positions() {
-        let src = "/-\n  条項 /- 入れ子 -/ 続き\n-/\n/-- 説明 -/\ndef f (h' h'' : Nat) : String := \"-- 交点\" -- 行末\n/-! 文書 -/\nlet c := '\"' -- 本文\n";
-        let out = lean_comments(src);
+    fn lean_keeps_comment_and_string_text_at_the_same_positions() {
+        let src = "/-\n  条項 /- 入れ子 -/ 続き\n-/\n/-- 説明 -/\ndef f (h' h'' : Nat) : String := \"-- 交点\" -- 行末\n/-! 文書 -/\nlet c := '\"' -- 本文\nlet s := \"改行\\n の後\"\n";
+        let out = lean_prose(src);
         let lines: Vec<String> = out.lines().map(squeezed).collect();
         assert_eq!(out.lines().count(), src.lines().count());
         for (o, s) in out.lines().zip(src.lines()) {
@@ -385,9 +398,10 @@ mod tests {
         }
         assert_eq!(lines[1], "条項 入れ子 続き");
         assert_eq!(lines[3], "説明");
-        assert_eq!(lines[4], "行末");
+        assert_eq!(lines[4], "-- 交点 行末");
         assert_eq!(lines[5], "文書");
         assert_eq!(lines[6], "本文");
+        assert_eq!(lines[7], "改行 の後");
     }
 
     /// 1 行の、前後の空白を除いた中身を、連続する空白を 1 つに縮めて返す。

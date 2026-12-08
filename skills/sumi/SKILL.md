@@ -1,6 +1,6 @@
 ---
 name: sumi
-description: Check and improve Japanese prose using sumi's bundled rules, including Markdown documents, Rust and Lean comments, and human-readable HTML text. Use when asked to check or remove unnatural or LLM-like phrasing in Japanese writing.
+description: Check and improve Japanese prose using sumi's bundled rules, including Markdown documents, Rust comments, Lean comments and strings, and human-readable HTML text. Use when asked to check or remove unnatural or LLM-like phrasing in Japanese writing.
 ---
 
 # sumi
@@ -24,7 +24,7 @@ sumi_bin="/absolute/path/to/skill/sumi"
 
 Check the document or draft requested by the user. Use `--file PATH`, or pipe UTF-8
 text to stdin. File extensions `.md` and `.markdown`, `.rs`, `.lean`, and `.html` and `.htm`
-select Markdown, Rust comments, Lean comments, and HTML text respectively. Use `--lang markdown`,
+select Markdown, Rust comments, Lean comments and strings, and HTML text respectively. Use `--lang markdown`,
 `--lang rust`, `--lang lean`, or `--lang html` to override detection. Stdin and files with unknown
 extensions are read as Markdown. Only files with unknown extensions produce a
 fallback notice, and only when there are hits. The notice goes to stdout before

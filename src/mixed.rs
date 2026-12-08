@@ -109,7 +109,7 @@ impl Layout {
         }
     }
 
-    /// Lean のソースの割り方。`comments` は `source::lean_comments` が取り出した本文である。単位の
+    /// Lean のソースの割り方。`comments` は `source::lean_prose` が取り出した本文である。単位の
     /// 割り方は Rust と同じで、続くコメントの行は 1 つの単位、コードの後ろの `--` はその 1 行で 1 つの
     /// 単位である。
     pub fn lean(src: &str, comments: &str) -> Layout {
@@ -739,9 +739,9 @@ mod tests {
     }
 
     #[test]
-    fn lean_comments_split_into_units_like_rust() {
+    fn lean_prose_split_into_units_like_rust() {
         let lean = |src: &str| {
-            let c = crate::source::lean_comments(src);
+            let c = crate::source::lean_prose(src);
             scan_layout(&c, &Layout::lean(src, &c))
         };
         // 行末のコメントは、次の行の doc comment と別の単位である
