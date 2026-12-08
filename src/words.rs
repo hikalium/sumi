@@ -41,7 +41,7 @@ pub struct Ordinary {
     pub note: &'static str,
 }
 
-/// 略語のうち、操作者が「読み手が既に知る標準の語」と認めたもの。
+/// 略語のうち、操作者が「読者が既に知る標準の語」と認めたもの。
 pub struct Abbreviation {
     pub word: &'static str,
     pub note: &'static str,
@@ -356,7 +356,7 @@ pub static REGISTER: &[Register] = &[
         verb: &[],
         note: Some(concat!(
             "何を止め、止めている間にどの機能が使えなくなるかを近くの文で添える (「いま配っているモデルを止めてよいか」\n",
-            "「止めている間に使うコマンド」)。名詞だけを置いて動詞を読み手に補わせない。名詞「停止の時間帯」を\n",
+            "「止めている間に使うコマンド」)。名詞だけを置いて動詞を読者に補わせない。名詞「停止の時間帯」を\n",
             "許すのは 2026-09-19 の操作者裁定で、それまでの「名詞に畳まず文で書く」を置き換える。\n",
         )),
     },
@@ -753,7 +753,7 @@ pub static ORDINARY: &[Ordinary] = &[
 ];
 
 // ---------------------------------------------------------------------------------------------
-// 標準語と認めた略語 (must/no-unexplained-abbreviations の「読み手が既に知る標準の語」)
+// 標準語と認めた略語 (must/no-unexplained-abbreviations の「読者が既に知る標準の語」)
 // ---------------------------------------------------------------------------------------------
 
 pub static ABBREVIATION: &[Abbreviation] = &[
@@ -761,13 +761,13 @@ pub static ABBREVIATION: &[Abbreviation] = &[
         word: "dir",
         note: concat!(
             "directory の略。Unix のコマンド名 (mkdir、rmdir) と std::fs::read_dir がこの書き方を持ち、このコードベースを\n",
-            "見たことのない読み手が展開せずに読む。task_dir、src_dir のような接尾語にも使う (2026-09-22 操作者裁定)。\n",
+            "見たことのない読者が展開せずに読む。task_dir、src_dir のような接尾語にも使う (2026-09-22 操作者裁定)。\n",
         ),
     },
     Abbreviation {
         word: "args",
         note: concat!(
-            "arguments の略。std::env::args と clap の慣用がこの書き方を持ち、argv と同じく読み手が展開せずに読む\n",
+            "arguments の略。std::env::args と clap の慣用がこの書き方を持ち、argv と同じく読者が展開せずに読む\n",
             "(2026-09-22 操作者裁定)。\n",
         ),
     },
@@ -791,7 +791,7 @@ pub static ABBREVIATION: &[Abbreviation] = &[
     },
     Abbreviation {
         word: "cmd",
-        note: "command の略。std::process::Command を組む変数名の慣用で、読み手が展開せずに読む (2026-09-22 操作者裁定)。\n",
+        note: "command の略。std::process::Command を組む変数名の慣用で、読者が展開せずに読む (2026-09-22 操作者裁定)。\n",
     },
     Abbreviation {
         word: "Cmd",
@@ -804,13 +804,13 @@ pub static ABBREVIATION: &[Abbreviation] = &[
         word: "tmp",
         note: concat!(
             "temporary の略。`/tmp` を指さない局所名 (一時変数、一時ファイル) としての tmp も、/tmp と同じ書き方として\n",
-            "読み手が展開せずに読む。効く範囲は局所名に限る (2026-09-22 操作者裁定)。\n",
+            "読者が展開せずに読む。効く範囲は局所名に限る (2026-09-22 操作者裁定)。\n",
         ),
     },
     Abbreviation {
         word: "msg",
         note: concat!(
-            "message の略。syslog や各種メッセージングの API がこの書き方を持ち、読み手が展開せずに読む\n",
+            "message の略。syslog や各種メッセージングの API がこの書き方を持ち、読者が展開せずに読む\n",
             "(2026-09-22 操作者裁定)。\n",
         ),
     },
@@ -828,7 +828,7 @@ pub static ABBREVIATION: &[Abbreviation] = &[
     Abbreviation {
         word: "resp",
         note: concat!(
-            "response の略。HTTP クライアントの変数名の慣用で、読み手が展開せずに読む。req の側は request へ書き出したが、\n",
+            "response の略。HTTP クライアントの変数名の慣用で、読者が展開せずに読む。req の側は request へ書き出したが、\n",
             "resp は標準語として残す (2026-09-22 操作者裁定)。\n",
         ),
     },
@@ -858,7 +858,7 @@ pub static ABBREVIATION: &[Abbreviation] = &[
     },
     Abbreviation {
         word: "num",
-        note: "number の略。num_ctx のような契約名の接頭語でもあり、読み手が展開せずに読む (2026-09-22 操作者裁定)。\n",
+        note: "number の略。num_ctx のような契約名の接頭語でもあり、読者が展開せずに読む (2026-09-22 操作者裁定)。\n",
     },
     Abbreviation {
         word: "sig",

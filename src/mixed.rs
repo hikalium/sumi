@@ -39,7 +39,7 @@ pub fn render_line() -> String {
          keep: インラインコード / フェンス / 「」や \"\" の中の引用 / リンクの行き先 / URL / \
          {MIN_WORDS} 語未満の英語 (短い対訳の括弧書き) / 機能語の無い英語 (識別子や名前の列挙) | \
          note: 英語の文書と日本語の文書はどちらも認めるが、1 つの単位の中に 2 つの言語の文を並べると、\
-         どちらの言語の読み手にも読みにくい。コードから出る説明 (clap の help など) は行を空白で繋ぐので、\
+         どちらの言語の読者にも読みにくい。コードから出る説明 (clap の help など) は行を空白で繋ぐので、\
          日本語の行の折り返しに余計な空白も入る。"
     )
 }
@@ -717,13 +717,13 @@ mod tests {
         let rust = |src: &str| scan_rust(src, &crate::source::rust_comments(src));
         let src = "/// Parse the line spec against a file of the given length.\n\
                    ///\n\
-                   /// 表記を 2 つの数へ解く、唯一の読み手である。\n\
+                   /// 表記を 2 つの数へ解く、唯一の読み込み側である。\n\
                    fn f() {}\n";
         assert_eq!(rust(src).len(), 1);
         // コードの行が挟まれば別のコメントである
         let src = "/// Parse the line spec against a file of the given length.\n\
                    fn f() {}\n\
-                   /// 表記を 2 つの数へ解く、唯一の読み手である。\n\
+                   /// 表記を 2 つの数へ解く、唯一の読み込み側である。\n\
                    fn g() {}\n";
         assert!(rust(src).is_empty());
     }
