@@ -608,7 +608,7 @@ fn boundary(chars: &[char], k: usize) -> bool {
 pub fn scan_units(units: &[Vec<Cell>], prose: Prose) -> Vec<Hit> {
     let mut hits = Vec::new();
     for unit in units {
-        // 可視の文字だけを、元の位置を保って並べる。引用とコードは区切りの印 '\u{0}' に替える
+        // 可視の文字だけを、元の位置を保って並べる。引用とコードは区切りの印 '\u{0}' に書き換える
         let mut chars = Vec::new();
         let mut pos = Vec::new();
         for cell in unit {
