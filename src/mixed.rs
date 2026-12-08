@@ -109,6 +109,16 @@ impl Layout {
         }
     }
 
+    /// Lean のソースの割り方。`comments` は `source::lean_comments` が取り出した本文である。単位の
+    /// 割り方は Rust と同じで、続くコメントの行は 1 つの単位、コードの後ろの `--` はその 1 行で 1 つの
+    /// 単位である。
+    pub fn lean(src: &str, comments: &str) -> Layout {
+        Layout {
+            kinds: lean_line_kinds(src, comments),
+            breaks: Vec::new(),
+        }
+    }
+
     /// HTML の割り方。`text` は `source::html_text` が `src` から取り出した本文である。ブロック要素の
     /// タグ (`INLINE_ELEMENTS` に無い要素のタグ) は単位を切るので、要素ごとの本文と、そのタグの中の
     /// 属性値 (`aria-label` など) は、それぞれ別の単位になる。
@@ -205,6 +215,22 @@ fn html_breaks(src: &str, text: &str) -> Vec<Vec<bool>> {
 
 /// Rust のソースの各行の種類。
 fn rust_line_kinds(src: &str, comments: &str) -> Vec<LineKind> {
+    comment_line_kinds(src, comments, &['/', '*', '!'], "//")
+}
+
+/// Lean のソースの各行の種類。`--` の行と `/- -/` のコメントを Rust の `//` と `/* */` と同じに扱う。
+fn lean_line_kinds(src: &str, comments: &str) -> Vec<LineKind> {
+    comment_line_kinds(src, comments, &['/', '-', '!'], "--")
+}
+
+/// コメントだけの本文 `comments` と元のソース `src` から、各行の種類を決める。`marks` はコメントの
+/// 記号に使う文字で、`line_comment` は行コメントの始まりである。
+fn comment_line_kinds(
+    src: &str,
+    comments: &str,
+    marks: &[char],
+    line_comment: &str,
+) -> Vec<LineKind> {
     src.lines()
         .zip(comments.lines())
         .map(
@@ -213,12 +239,12 @@ fn rust_line_kinds(src: &str, comments: &str) -> Vec<LineKind> {
                 Some(p)
                     if s.chars()
                         .take(p)
-                        .any(|ch| !ch.is_whitespace() && !matches!(ch, '/' | '*' | '!')) =>
+                        .any(|ch| !ch.is_whitespace() && !marks.contains(&ch)) =>
                 {
                     LineKind::Standalone
                 }
                 Some(_) => LineKind::Normal,
-                None if s.trim_start().starts_with("//") => LineKind::Continues,
+                None if s.trim_start().starts_with(line_comment) => LineKind::Continues,
                 None => LineKind::Normal,
             },
         )
@@ -702,6 +728,35 @@ mod tests {
             rust_line_kinds(
                 "a(); // x\n  // y\n///\n/* z */\n",
                 "      x\n     y\n   \n   z   \n"
+            ),
+            vec![
+                LineKind::Standalone,
+                LineKind::Normal,
+                LineKind::Continues,
+                LineKind::Normal
+            ]
+        );
+    }
+
+    #[test]
+    fn lean_comments_split_into_units_like_rust() {
+        let lean = |src: &str| {
+            let c = crate::source::lean_comments(src);
+            scan_layout(&c, &Layout::lean(src, &c))
+        };
+        // 行末のコメントは、次の行の doc comment と別の単位である
+        let src = "  seed : Nat -- files written into work/ before the trial\n\
+                   /-- この課題が続けて出す操作者の発話である。 -/\n\
+                   next : Nat\n";
+        assert!(lean(src).is_empty(), "{:?}", lean(src));
+        // 続く行コメントは 1 つの単位である
+        let src =
+            "-- the value of the counter is kept here\n-- 次の行は日本語である。\ndef f := 1\n";
+        assert_eq!(lean(src).len(), 1);
+        assert_eq!(
+            lean_line_kinds(
+                "def a := 1 -- x\n  -- y\n--\n/- z -/\n",
+                "             x\n     y\n  \n   z   \n"
             ),
             vec![
                 LineKind::Standalone,

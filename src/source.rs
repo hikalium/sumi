@@ -67,6 +67,65 @@ pub fn rust_comments(src: &str) -> String {
     out.into_iter().collect()
 }
 
+/// Lean のソースから、コメント (`--`、入れ子を含む `/- -/`、doc comment の `/-- -/` と `/-! -/`) の
+/// 中の文字だけを残し、それ以外 (コード、文字列リテラル、文字リテラル、コメントの記号自身) を空白にした
+/// 本文を返す。
+pub fn lean_comments(src: &str) -> String {
+    let chars: Vec<char> = src.chars().collect();
+    let mut out: Vec<char> = chars
+        .iter()
+        .map(|&c| if c == '\n' { '\n' } else { ' ' })
+        .collect();
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        let next = chars.get(i + 1).copied();
+        if c == '-' && next == Some('-') {
+            let mut j = i + 2;
+            while j < chars.len() && chars[j] != '\n' {
+                out[j] = chars[j];
+                j += 1;
+            }
+            i = j;
+        } else if c == '/' && next == Some('-') {
+            // ブロックコメント。`/--` と `/-!` の記号も本文から外し、入れ子を深さで数える。
+            let mut depth = 1;
+            let mut j = i + 2;
+            if matches!(chars.get(j), Some('-') | Some('!')) && chars.get(j + 1) != Some(&'/') {
+                j += 1;
+            }
+            while j < chars.len() && depth > 0 {
+                if chars[j] == '/' && chars.get(j + 1) == Some(&'-') {
+                    depth += 1;
+                    j += 2;
+                } else if chars[j] == '-' && chars.get(j + 1) == Some(&'/') {
+                    depth -= 1;
+                    j += 2;
+                } else {
+                    out[j] = chars[j];
+                    j += 1;
+                }
+            }
+            i = j;
+        } else if c == '"' {
+            i = skip_string(&chars, i + 1);
+        } else if c == 'r' && !ident_char(&chars, i) {
+            let hashes = chars[i + 1..].iter().take_while(|&&h| h == '#').count();
+            if chars.get(i + 1 + hashes) == Some(&'"') {
+                i = skip_raw_string(&chars, i + 2 + hashes, hashes);
+            } else {
+                i += 1;
+            }
+        } else if c == '\'' && !ident_char(&chars, i) {
+            // 識別子の中の `'` (`h'`) は文字リテラルではない
+            i = skip_char_or_lifetime(&chars, i);
+        } else {
+            i += 1;
+        }
+    }
+    out.into_iter().collect()
+}
+
 /// `i` の直前が識別子の文字か (`bar"` の `r` を raw 文字列の始まりと取り違えないため)。
 fn ident_char(chars: &[char], i: usize) -> bool {
     i > 0 && (chars[i - 1].is_alphanumeric() || chars[i - 1] == '_')
@@ -313,6 +372,22 @@ mod tests {
         let src =
             "let a = \"// 交点\"; let b = r#\"/* 交点 \"# ; let c = '\"'; let d = '\\''; // 本文\n";
         assert_eq!(rust_comments(src).trim(), "本文");
+    }
+
+    #[test]
+    fn lean_keeps_only_comment_text_at_the_same_positions() {
+        let src = "/-\n  条項 /- 入れ子 -/ 続き\n-/\n/-- 説明 -/\ndef f (h' : Nat) : String := \"-- 交点\" -- 行末\n/-! 文書 -/\nlet c := '\"' -- 本文\n";
+        let out = lean_comments(src);
+        let lines: Vec<String> = out.lines().map(squeezed).collect();
+        assert_eq!(out.lines().count(), src.lines().count());
+        for (o, s) in out.lines().zip(src.lines()) {
+            assert_eq!(o.chars().count(), s.chars().count());
+        }
+        assert_eq!(lines[1], "条項 入れ子 続き");
+        assert_eq!(lines[3], "説明");
+        assert_eq!(lines[4], "行末");
+        assert_eq!(lines[5], "文書");
+        assert_eq!(lines[6], "本文");
     }
 
     /// 1 行の、前後の空白を除いた中身を、連続する空白を 1 つに縮めて返す。

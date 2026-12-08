@@ -1,6 +1,6 @@
 ---
 name: sumi
-description: Check and improve Japanese prose using sumi's bundled rules, including Markdown documents, Rust comments, and human-readable HTML text. Use when asked to check or remove unnatural or LLM-like phrasing in Japanese writing.
+description: Check and improve Japanese prose using sumi's bundled rules, including Markdown documents, Rust and Lean comments, and human-readable HTML text. Use when asked to check or remove unnatural or LLM-like phrasing in Japanese writing.
 ---
 
 # sumi
@@ -18,13 +18,14 @@ For example, replace the example path with the actual path of the sibling binary
 sumi_bin="/absolute/path/to/skill/sumi"
 "$sumi_bin" --file document.md
 "$sumi_bin" --lang rust --file source.rs
+"$sumi_bin" --lang lean --file Policy.lean
 "$sumi_bin" --lang html --file page.html
 ```
 
 Check the document or draft requested by the user. Use `--file PATH`, or pipe UTF-8
-text to stdin. File extensions `.md` and `.markdown`, `.rs`, and `.html` and `.htm`
-select Markdown, Rust comments, and HTML text respectively. Use `--lang markdown`,
-`--lang rust`, or `--lang html` to override detection. Stdin and files with unknown
+text to stdin. File extensions `.md` and `.markdown`, `.rs`, `.lean`, and `.html` and `.htm`
+select Markdown, Rust comments, Lean comments, and HTML text respectively. Use `--lang markdown`,
+`--lang rust`, `--lang lean`, or `--lang html` to override detection. Stdin and files with unknown
 extensions are read as Markdown. Only files with unknown extensions produce a
 fallback notice, and only when there are hits. The notice goes to stdout before
 the hits, or to stderr with `--check-only` or `--silent`. Stdin produces no notice.
