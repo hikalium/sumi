@@ -75,8 +75,9 @@ fn bad_arguments_exit_two() {
     let r = sumi(&["--help"], b"");
     assert_eq!(r.code, 0);
     assert!(
-        r.stdout
-            .starts_with("usage: sumi [--file PATH] [--lang markdown|rust|html] [--check-only"),
+        r.stdout.starts_with(
+            "usage: sumi [--file PATH] [--lang markdown|rust|lean|html] [--check-only"
+        ),
         "{}",
         r.stdout
     );

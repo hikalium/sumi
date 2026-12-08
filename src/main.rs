@@ -14,7 +14,7 @@ mod words;
 use std::io::{Read, Write};
 
 const USAGE: &str = "\
-usage: sumi [--file PATH] [--lang markdown|rust|html] [--check-only | --silent | -q]
+usage: sumi [--file PATH] [--lang markdown|rust|lean|html] [--check-only | --silent | -q]
        sumi --rules | --words | --mask | --help
        sumi install-skill --path PATH
        sumi install-skill --target codex
@@ -27,15 +27,16 @@ usage: sumi [--file PATH] [--lang markdown|rust|html] [--check-only | --silent |
   sumi --silent, -q   Check, printing nothing to stdout; only the exit code tells the result.
   sumi --file PATH, -f PATH
                       Read the document from PATH instead of stdin.
-  sumi --lang LANG    Read the input as LANG: markdown, rust or html. With rust, only
-                      comments are checked, with the same rules as documents. With html,
-                      the text of the elements and the values of the aria-label, title
-                      and alt attributes are checked; tags, other attribute values,
-                      comments, character references and the contents of style, script,
-                      code and pre are not. Without --lang, the language is inferred from
-                      the --file name (.md and .markdown are markdown, .rs is rust, .html
-                      and .htm are html); a file whose language cannot be inferred and
-                      stdin are read as markdown. Only files whose language cannot be
+  sumi --lang LANG    Read the input as LANG: markdown, rust, lean or html. With rust and
+                      lean, only comments are checked, with the same rules as documents.
+                      With html, the text of the elements and the values of the
+                      aria-label, title and alt attributes are checked; tags, other
+                      attribute values, comments, character references and the contents
+                      of style, script, code and pre are not. Without --lang, the
+                      language is inferred from the --file name (.md and .markdown are
+                      markdown, .rs is rust, .lean is lean, .html and .htm are html); a
+                      file whose language cannot be inferred and stdin are read as
+                      markdown. Only files whose language cannot be
                       inferred produce a fallback notice, and only when there are hits.
                       The notice goes to stdout before the hits, or to stderr with
                       --check-only or --silent. Stdin produces no fallback notice.
@@ -68,7 +69,8 @@ fn main() {
 /// フラグ (引数) の追加・変更・削除は、操作者の明示的な指示がある場合に限って行う。assistant は
 /// 必要だと判断しても自分の判断でフラグを足さず、案として操作者へ出す (2026-09-26 操作者指示)。
 /// `--lang` と `--file` (`-f`) は 2026-09-26 の操作者指示で足した。`--lang` の値の `html` は、
-/// HTML も検査の対象に入れるという 2026-09-28 の操作者指示で足した。
+/// HTML も検査の対象に入れるという 2026-09-28 の操作者指示で足した。`lean` は、Lean のコメントの日本語が
+/// 検査の外にあった経路を直すという 2026-12-08 の操作者指示で足した。
 fn run() -> i32 {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut stdout = std::io::stdout().lock();
@@ -111,6 +113,8 @@ enum Lang {
     Markdown,
     /// Rust のソースとして読み、コメントだけを検査する
     Rust,
+    /// Lean のソースとして読み、コメントだけを検査する
+    Lean,
     /// HTML として読み、要素の本文と人が読む属性値だけを検査する
     Html,
 }
@@ -121,6 +125,7 @@ impl Lang {
         match std::path::Path::new(path).extension()?.to_str()? {
             "md" | "markdown" => Some(Lang::Markdown),
             "rs" => Some(Lang::Rust),
+            "lean" => Some(Lang::Lean),
             "html" | "htm" => Some(Lang::Html),
             _ => None,
         }
@@ -148,6 +153,7 @@ fn check_options(argv: &[&str]) -> Option<CheckOptions> {
                 let l = match *rest.next()? {
                     "markdown" => Lang::Markdown,
                     "rust" => Lang::Rust,
+                    "lean" => Lang::Lean,
                     "html" => Lang::Html,
                     _ => return None,
                 };
@@ -215,7 +221,7 @@ fn check(out: &mut impl Write, opts: CheckOptions) -> Result<i32, String> {
     // 元のソースも読む
     // 作業の報告の型を適用するか。Rust のコメントはプログラムが主語の説明が多いので外す
     let prose = match lang {
-        Lang::Rust => negative::Prose::Comment,
+        Lang::Rust | Lang::Lean => negative::Prose::Comment,
         Lang::Markdown | Lang::Html => negative::Prose::Document,
     };
     let (body, layout) = match lang {
@@ -223,6 +229,11 @@ fn check(out: &mut impl Write, opts: CheckOptions) -> Result<i32, String> {
         Lang::Rust => {
             let comments = source::rust_comments(&src);
             let layout = mixed::Layout::rust(&src, &comments);
+            (comments, layout)
+        }
+        Lang::Lean => {
+            let comments = source::lean_comments(&src);
+            let layout = mixed::Layout::lean(&src, &comments);
             (comments, layout)
         }
         Lang::Html => {
