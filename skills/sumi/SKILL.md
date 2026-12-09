@@ -48,3 +48,9 @@ Use context to rewrite sentences instead of mechanically replacing words. For a
 check-only request, report the findings. If a finding is a false positive, preserve
 the text and explain the rule issue. Stop and report remaining findings when
 further edits would change meaning or repeated checks make no progress.
+
+The rules list known phrases only. While rewriting, also look for Japanese nouns
+coined by translating an English technical term word by word (for example
+`温めのイメージ` for warm image, or `冷えた target` for cold target), even when no
+rule hits them and even when the surrounding documents already use them; the
+rewrite prompt's section on translationese describes how to replace them.
