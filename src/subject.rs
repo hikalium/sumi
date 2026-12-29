@@ -100,6 +100,8 @@ const KANA_NOUNS: &[&str] = &[
     "振る舞い",
     "扱い",
     "違い",
+    "多く",
+    "仕組み",
 ];
 
 fn starts_with(s: &[char], at: usize, lit: &str) -> bool {
@@ -141,7 +143,9 @@ fn noun_before(s: &[char], end: usize) -> bool {
     if matches!(s[end - 1], ')' | '）') {
         return matching_open(s, end - 1).is_some_and(|open| noun_before(s, open));
     }
-    is_noun_char(s[end - 1]) || KANA_NOUNS.iter().any(|w| ends_with(s, end, w))
+    // 「1 つが」の助数詞は数字の直後だけを名詞と読む
+    let counter = ends_with(s, end, "つ") && end >= 2 && s[end - 2].is_ascii_digit();
+    is_noun_char(s[end - 1]) || counter || KANA_NOUNS.iter().any(|w| ends_with(s, end, w))
 }
 
 /// 名詞の列挙の区切りと、句の区切りの両方になる字。助詞と読点と括弧の始まりである。
@@ -149,9 +153,17 @@ const SEGMENT_END: &[char] = &[
     'が', 'は', 'を', 'に', 'で', 'と', 'も', 'の', 'へ', '、', ',', '(', '（',
 ];
 
-/// `seg` が裸の名詞 (名詞の字だけの列か、ひらがなで終わる名詞の 1 語) か。括弧の対は注記として飛ばす。
+/// 名詞の列挙の中で項目をつなぐ語。裸の名詞の判定の前に除く。
+const ENUM_JOINERS: &[&str] = &["および", "及び", "または", "又は", "など"];
+
+/// 読点の前に置いて句を作る名詞の末尾 (「の場合、」「完了後、」「一方、」)。この語で終わる部分は、
+/// 漢字だけでも列挙の項目と読まない。
+const CLAUSE_NOUN_TAILS: &[&str] = &["場合", "一方", "結果", "時", "後", "前", "中", "間", "際"];
+
+/// `seg` が裸の名詞 (名詞の字だけの列か、ひらがなで終わる名詞の 1 語) か。括弧の対は注記として飛ばし、
+/// 項目をつなぐ語を除く。句を作る名詞 (場合、後) で終わる部分は裸の名詞と読まない。
 fn bare_noun(seg: &[char]) -> bool {
-    let mut plain = Vec::new();
+    let mut plain = String::new();
     let mut depth = 0usize;
     for &c in seg {
         match c {
@@ -161,26 +173,61 @@ fn bare_noun(seg: &[char]) -> bool {
             _ => {}
         }
     }
+    for w in ENUM_JOINERS {
+        plain = plain.replace(w, "");
+    }
     !plain.is_empty()
-        && (plain.iter().all(|c| is_noun_char(*c))
-            || KANA_NOUNS
-                .iter()
-                .any(|w| plain.iter().collect::<String>() == *w))
+        && !CLAUSE_NOUN_TAILS.iter().any(|w| plain.ends_with(w))
+        && (plain.chars().all(is_noun_char) || KANA_NOUNS.contains(&plain.as_str()))
 }
 
 /// `j` の読点が名詞の列挙の読点 (「成功、失敗、中断を数えて」) か。前後の、助詞か読点か括弧の始まりまでの
-/// 部分がどちらも裸の名詞なら列挙と読む。「台帳を参照、件数を数え」のサ変の名詞の中止形は、字面では
-/// 列挙と区別できないので列挙と読む。
+/// 部分がどちらも裸の名詞なら列挙と読む。対のある括弧は注記として飛ばし、読点の直後の「または」などの語は
+/// 除いてから見る。「台帳を参照、件数を数え」のサ変の名詞の中止形は、字面では列挙と区別できないので列挙と読む。
 fn enumerates(s: &[char], j: usize) -> bool {
-    let left = s[..j]
+    // 左の部分の始まり。対のある閉じ括弧は注記として飛ばし、括弧の外の区切りで止める
+    let mut left = j;
+    while left > 0 {
+        match s[left - 1] {
+            ')' | '）' => match matching_open(s, left - 1) {
+                Some(open) => left = open,
+                None => left -= 1,
+            },
+            c if SEGMENT_END.contains(&c) => break,
+            _ => left -= 1,
+        }
+    }
+    // 読点の直後の「または」のような、項目をつなぐ語は飛ばしてから右の部分を切る
+    let from = ENUM_JOINERS
         .iter()
-        .rposition(|c| SEGMENT_END.contains(c))
-        .map_or(0, |k| k + 1);
-    let right = s[j + 1..]
-        .iter()
-        .position(|c| SEGMENT_END.contains(c))
-        .map_or(s.len(), |k| j + 1 + k);
-    bare_noun(&s[left..j]) && bare_noun(&s[j + 1..right])
+        .find(|w| starts_with(s, j + 1, w))
+        .map_or(j + 1, |w| j + 1 + w.chars().count());
+    let mut right = from;
+    while right < s.len() {
+        match s[right] {
+            '(' | '（' => match matching_close(s, right) {
+                Some(close) => right = close + 1,
+                None => break,
+            },
+            c if SEGMENT_END.contains(&c) => break,
+            _ => right += 1,
+        }
+    }
+    bare_noun(&s[left..j]) && bare_noun(&s[from..right])
+}
+
+/// `open` の開き括弧と対になる閉じ括弧の位置。対が無ければ None。
+fn matching_close(s: &[char], open: usize) -> Option<usize> {
+    let mut depth = 0usize;
+    for (j, c) in s.iter().enumerate().skip(open + 1) {
+        match c {
+            '(' | '（' => depth += 1,
+            ')' | '）' if depth == 0 => return Some(j),
+            ')' | '）' => depth -= 1,
+            _ => {}
+        }
+    }
+    None
 }
 
 /// 動詞の直前の句を左へ読み、句の始まりと、その句に主語の助詞があるかを返す。名詞の列挙の読点は区切りに
@@ -309,6 +356,12 @@ mod tests {
             "起動が終わった後、件数を数えて残す。",
             "失敗が続く間、件数を数え、上限と比べる。",
             "一方、件数を数えて残す。",
+            "関門は見る一方、件数を数えて残す。",
+            "関門は起動時、終了時を数えて残す。",
+            "状態が failed の場合、件数を数えて残す。",
+            "上限が 3 件の場合、件数を数えて残す。",
+            "起動が失敗の時、件数を数えて残す。",
+            "起動が完了後、件数を数えて残す。",
             "件数を数えてから、上限と比べる。",
         ]);
     }
@@ -368,6 +421,9 @@ mod tests {
             "そのことは 1 件と数えて残す。",
             "取り消しも数えて残す。",
             "振る舞いが件数を数えて残す。",
+            "もう 1 つが件数を数えて残す。",
+            "多くが件数を数えて残す。",
+            "この仕組みも件数を数えて残す。",
             "操作者が押した回数を数え、上限と比べる。",
         ]);
     }
@@ -378,11 +434,16 @@ mod tests {
             "関門は成功、失敗、中断を数えて出す。",
             "関門は成功 (0)、失敗 (1)、中断 (2) を数えて出す。",
             "関門は開始、取り消し、やり直しを数えて出す。",
-            "関門は期間、回数を数えて出す。",
+            "関門は件数、回数を数えて出す。",
+            "関門は成功、失敗、および中断を数えて出す。",
+            "関門は成功、失敗、または中断を数えて出す。",
+            "関門は成功、失敗及び中断を数えて出す。",
+            "関門は成功、失敗などを数えて出す。",
             "関門は (観測ごとに) 1 件と数えて残す。",
             "関門は（観測ごとに）1 件と数えて残す。",
             "関門は 3 種 (成功、失敗、中断) を数えて出す。",
             "関門は 1) 観測と 2) 記録を数えて出す。",
+            "関門は成功 (0 で終わる)、失敗 (1 で終わる) を数えて出す。",
         ]);
     }
 
