@@ -249,6 +249,12 @@ fn check(out: &mut impl Write, opts: CheckOptions) -> Result<i32, String> {
     let units = mixed::prose_units(&doc, &layout);
     let output = opts.output;
     let word_hits = scan::scan_doc(&doc, rules::RULES);
+    // 主語のない動詞は文書にだけ適用する
+    let subject_hits = if prose == negative::Prose::Document {
+        subject::scan_units(&units)
+    } else {
+        Vec::new()
+    };
     // 語の規則が同じ位置で当たった漢字 1 字の語を落とす。操作者が裁定した語 (「節」) に、許可リストへ
     // 足す案内を並べないためである
     let ruled: std::collections::HashSet<(usize, usize)> =
@@ -267,12 +273,7 @@ fn check(out: &mut impl Write, opts: CheckOptions) -> Result<i32, String> {
                 .iter()
                 .map(|h| (h.line, h.col, h.render())),
         )
-        .chain(
-            subject::scan_units(&units)
-                .iter()
-                .filter(|_| prose == negative::Prose::Document)
-                .map(|h| (h.line, h.col, h.render())),
-        )
+        .chain(subject_hits.iter().map(|h| (h.line, h.col, h.render())))
         .chain(
             single::scan_units(&units)
                 .iter()

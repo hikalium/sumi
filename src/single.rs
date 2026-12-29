@@ -156,6 +156,8 @@ mod tests {
     fn a_single_kanji_word_before_a_particle_is_a_hit() {
         assert_eq!(words("この節の手順を読む。\n"), vec!['節']);
         assert_eq!(words("前の頁を見る。\n"), vec!['頁']);
+        // 「芯」は 2026-12-29 の裁定で許可リストから外した
+        assert_eq!(words("抽象化の芯は 3 つの分離である。\n"), vec!['芯']);
     }
 
     #[test]

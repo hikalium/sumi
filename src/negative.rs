@@ -603,7 +603,7 @@ fn boundary(chars: &[char], k: usize) -> bool {
     matches!(c, '。' | '！' | '？' | '!' | '?' | ';' | '；')
 }
 
-/// 1 つの文。空白を除いた可視の文字の列と、各文字の元の位置 (行、列) である。
+/// 1 つの文。空白を除いた可視の文字の列と、各文字の元の位置 (行、列) を持つ。
 pub(crate) struct Sentence {
     pub chars: Vec<char>,
     pub pos: Vec<(usize, usize)>,

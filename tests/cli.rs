@@ -143,6 +143,33 @@ fn negative_constructions_reach_each_output_mode_and_language() {
 }
 
 #[test]
+fn agentless_verbs_are_checked_in_documents_only() {
+    let body = "件数を数えて残す。";
+    let r = sumi(&["--check-only"], body.as_bytes());
+    assert_eq!(r.code, 1);
+    assert!(
+        r.stdout.starts_with("1:4: 「件数を数えて」-> "),
+        "{}",
+        r.stdout
+    );
+    let r = sumi(
+        &["--lang", "html", "--check-only"],
+        "<p>件数を数えて残す。</p>".as_bytes(),
+    );
+    assert_eq!(r.code, 1);
+    assert_eq!(r.stdout.lines().count(), 1);
+    for lang in ["rust", "lean"] {
+        let src = if lang == "rust" {
+            "// 件数を数えて残す。\n"
+        } else {
+            "-- 件数を数えて残す。\n"
+        };
+        let r = sumi(&["--lang", lang, "--check-only"], src.as_bytes());
+        assert_eq!((r.code, r.stdout.as_str()), (0, ""), "{lang}");
+    }
+}
+
+#[test]
 fn default_output_puts_the_prompt_before_the_hits() {
     let doc = "この層は独自算術を持つ。\n";
     let p = sumi(&[], doc.as_bytes());
