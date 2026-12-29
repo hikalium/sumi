@@ -154,15 +154,28 @@ const SEGMENT_END: &[char] = &[
 ];
 
 /// 名詞の列挙の中で項目をつなぐ語。裸の名詞の判定の前に除く。
-const ENUM_JOINERS: &[&str] = &["および", "及び", "または", "又は", "など"];
+const ENUM_JOINERS: &[&str] = &[
+    "および",
+    "及び",
+    "または",
+    "又は",
+    "あるいは",
+    "もしくは",
+    "そして",
+    "など",
+];
 
-/// 読点の前に置いて句を作る名詞の末尾 (「の場合、」「完了後、」「一方、」)。この語で終わる部分は、
-/// 漢字だけでも列挙の項目と読まない。
-const CLAUSE_NOUN_TAILS: &[&str] = &["場合", "一方", "結果", "時", "後", "前", "中", "間", "際"];
+/// 読点の前に置いて句を作る名詞 (「の場合、」「一方、」「完了次第、」)。この語で終わる部分は、漢字だけでも
+/// 列挙の項目と読まない。
+const CLAUSE_NOUN_TAILS: &[&str] = &["場合", "一方", "次第"];
+/// 部分の全体がこの語のときだけ、句を作る名詞と読む (「結果、」は句を作り、「検査結果、」は項目になる)。
+const CLAUSE_NOUN_WHOLE: &[&str] = &["結果"];
+/// ひらがなの直後 (「た後、」「る間、」「の時、」) か、1 字だけで句を作る漢字。「期間」「午前」「起動時」の
+/// ように漢字に続くときは普通の名詞と読む。
+const CLAUSE_NOUN_CHARS: &[char] = &['時', '後', '前', '中', '間', '際'];
 
-/// `seg` が裸の名詞 (名詞の字だけの列か、ひらがなで終わる名詞の 1 語) か。括弧の対は注記として飛ばし、
-/// 項目をつなぐ語を除く。句を作る名詞 (場合、後) で終わる部分は裸の名詞と読まない。
-fn bare_noun(seg: &[char]) -> bool {
+/// `seg` から、括弧の注記と、項目をつなぐ語を除いた字。
+fn plain_text(seg: &[char]) -> String {
     let mut plain = String::new();
     let mut depth = 0usize;
     for &c in seg {
@@ -174,15 +187,34 @@ fn bare_noun(seg: &[char]) -> bool {
         }
     }
     for w in ENUM_JOINERS {
-        plain = plain.replace(w, "");
+        if plain.contains(w) {
+            plain = plain.replace(w, "");
+        }
     }
-    !plain.is_empty()
-        && !CLAUSE_NOUN_TAILS.iter().any(|w| plain.ends_with(w))
-        && (plain.chars().all(is_noun_char) || KANA_NOUNS.contains(&plain.as_str()))
+    plain
 }
 
+/// `plain` が裸の名詞 (名詞の字だけの列か、ひらがなで終わる名詞の 1 語) か。
+fn bare_noun(plain: &str) -> bool {
+    !plain.is_empty() && (plain.chars().all(is_noun_char) || KANA_NOUNS.contains(&plain))
+}
+
+/// `plain` が、読点の前で句を作る名詞 (場合、一方、た後、の時) か。
+fn clause_noun(plain: &str) -> bool {
+    if CLAUSE_NOUN_WHOLE.contains(&plain) || CLAUSE_NOUN_TAILS.iter().any(|w| plain.ends_with(w)) {
+        return true;
+    }
+    let mut chars = plain.chars().rev();
+    match (chars.next(), chars.next()) {
+        (Some(last), prev) if CLAUSE_NOUN_CHARS.contains(&last) => {
+            prev.is_none_or(|p| ('\u{3041}'..='\u{309f}').contains(&p))
+        }
+        _ => false,
+    }
+}
 /// `j` の読点が名詞の列挙の読点 (「成功、失敗、中断を数えて」) か。前後の、助詞か読点か括弧の始まりまでの
-/// 部分がどちらも裸の名詞なら列挙と読む。対のある括弧は注記として飛ばし、読点の直後の「または」などの語は
+/// 部分がどちらも裸の名詞で、前の部分が句を作る名詞 (場合、完了後) でないなら列挙と読む。対のある括弧は
+/// 注記として飛ばし、読点の直後の「または」などの語は
 /// 除いてから見る。「台帳を参照、件数を数え」のサ変の名詞の中止形は、字面では列挙と区別できないので列挙と読む。
 fn enumerates(s: &[char], j: usize) -> bool {
     // 左の部分の始まり。対のある閉じ括弧は注記として飛ばし、括弧の外の区切りで止める
@@ -213,7 +245,8 @@ fn enumerates(s: &[char], j: usize) -> bool {
             _ => right += 1,
         }
     }
-    bare_noun(&s[left..j]) && bare_noun(&s[from..right])
+    let before = plain_text(&s[left..j]);
+    bare_noun(&before) && !clause_noun(&before) && bare_noun(&plain_text(&s[from..right]))
 }
 
 /// `open` の開き括弧と対になる閉じ括弧の位置。対が無ければ None。
@@ -274,6 +307,7 @@ fn marks_subject(s: &[char], j: usize) -> bool {
         _ => false,
     }
 }
+
 /// `i` から始まる動詞の、主語のない句の範囲 (句の始まりと、動詞の終わり) を返す。
 fn agentless_at(s: &[char], i: usize) -> Option<(usize, usize)> {
     let verb = VERBS.iter().find(|v| starts_with(s, i, v))?;
@@ -354,14 +388,17 @@ mod tests {
             "スケジューラは台帳を読み、件数を数えて保存する。",
             "失敗が起きた場合、件数を数えて残す。",
             "起動が終わった後、件数を数えて残す。",
+            "起動の後、件数を数えて残す。",
+            "実行の間、件数を数えて残す。",
+            "後、件数を数えて残す。",
             "失敗が続く間、件数を数え、上限と比べる。",
             "一方、件数を数えて残す。",
             "関門は見る一方、件数を数えて残す。",
-            "関門は起動時、終了時を数えて残す。",
             "状態が failed の場合、件数を数えて残す。",
             "上限が 3 件の場合、件数を数えて残す。",
             "起動が失敗の時、件数を数えて残す。",
-            "起動が完了後、件数を数えて残す。",
+            "起動が完了次第、件数を数えて残す。",
+            "検査の結果、件数を数えて残す。",
             "件数を数えてから、上限と比べる。",
         ]);
     }
@@ -435,6 +472,18 @@ mod tests {
             "関門は成功 (0)、失敗 (1)、中断 (2) を数えて出す。",
             "関門は開始、取り消し、やり直しを数えて出す。",
             "関門は件数、回数を数えて出す。",
+            "関門は期間、回数を数えて出す。",
+            "関門は期間、時間、回数を数えて出す。",
+            "関門は名前、件数を数えて出す。",
+            "関門は検査結果、件数を数えて出す。",
+            "関門は午前、午後を数えて出す。",
+            "関門は事前、事後を数えて出す。",
+            "関門は日時、件数を数えて出す。",
+            "関門は起動時、終了時を数えて出す。",
+            "関門は回数、期間を数えて出す。",
+            "関門は件数、結果を数えて出す。",
+            "関門は成功、失敗、あるいは中断を数えて出す。",
+            "関門は成功、失敗、そして中断を数えて出す。",
             "関門は成功、失敗、および中断を数えて出す。",
             "関門は成功、失敗、または中断を数えて出す。",
             "関門は成功、失敗及び中断を数えて出す。",
