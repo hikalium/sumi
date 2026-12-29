@@ -170,8 +170,8 @@ const ENUM_JOINERS: &[&str] = &[
 const CLAUSE_NOUN_TAILS: &[&str] = &["場合", "一方", "次第"];
 /// 部分の全体がこの語のときだけ、句を作る名詞と読む (「結果、」は句を作り、「検査結果、」は項目になる)。
 const CLAUSE_NOUN_WHOLE: &[&str] = &["結果"];
-/// ひらがなの直後 (「た後、」「る間、」「の時、」) か、1 字だけで句を作る漢字。「期間」「午前」「起動時」の
-/// ように漢字に続くときは普通の名詞と読む。
+/// 1 字だけで部分になるとき (「の時、」「た後、」) に句を作る漢字。「期間」「午前」「起動時」の
+/// ように、ひらがな以外の字に続くときは普通の名詞と読む。
 const CLAUSE_NOUN_CHARS: &[char] = &['時', '後', '前', '中', '間', '際'];
 
 /// `seg` から、括弧の注記と、項目をつなぐ語を除いた字。
@@ -199,21 +199,16 @@ fn bare_noun(plain: &str) -> bool {
     !plain.is_empty() && (plain.chars().all(is_noun_char) || KANA_NOUNS.contains(&plain))
 }
 
-/// `plain` が、読点の前で句を作る名詞 (場合、一方、た後、の時) か。
+/// `plain` が、読点の前で句を作る名詞 (場合、一方、た後、の時) か。「た後」「る間」は、ひらがなを含むので
+/// `bare_noun` が先に落とし、「の時」「の後」は「の」で部分が切れて 1 字になるので、ここでは 1 字だけを見る。
 fn clause_noun(plain: &str) -> bool {
-    if CLAUSE_NOUN_WHOLE.contains(&plain) || CLAUSE_NOUN_TAILS.iter().any(|w| plain.ends_with(w)) {
-        return true;
-    }
-    let mut chars = plain.chars().rev();
-    match (chars.next(), chars.next()) {
-        (Some(last), prev) if CLAUSE_NOUN_CHARS.contains(&last) => {
-            prev.is_none_or(|p| ('\u{3041}'..='\u{309f}').contains(&p))
-        }
-        _ => false,
-    }
+    CLAUSE_NOUN_WHOLE.contains(&plain)
+        || CLAUSE_NOUN_TAILS.iter().any(|w| plain.ends_with(w))
+        || (plain.chars().count() == 1 && plain.chars().all(|c| CLAUSE_NOUN_CHARS.contains(&c)))
 }
+
 /// `j` の読点が名詞の列挙の読点 (「成功、失敗、中断を数えて」) か。前後の、助詞か読点か括弧の始まりまでの
-/// 部分がどちらも裸の名詞で、前の部分が句を作る名詞 (場合、完了後) でないなら列挙と読む。対のある括弧は
+/// 部分がどちらも裸の名詞で、前の部分が句を作る名詞 (場合、た後) でないなら列挙と読む。対のある括弧は
 /// 注記として飛ばし、読点の直後の「または」などの語は
 /// 除いてから見る。「台帳を参照、件数を数え」のサ変の名詞の中止形は、字面では列挙と区別できないので列挙と読む。
 fn enumerates(s: &[char], j: usize) -> bool {
