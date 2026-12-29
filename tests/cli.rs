@@ -88,10 +88,10 @@ fn rules_lists_one_line_per_rule() {
     let r = sumi(&["--rules"], b"");
     assert_eq!(r.code, 0);
     let lines: Vec<&str> = r.stdout.lines().collect();
-    // 語の規則の後に、混在、否定構文、漢字 1 字の語の検査が 1 行ずつ続く。規則の件数を比べる
+    // 語の規則の後に、混在、否定構文、主語のない動詞、漢字 1 字の語の検査が 1 行ずつ続く。規則の件数を比べる
     // 検査を置かず、規則を足すブランチどうしのコンフリクトを避ける。
     let n = lines.len();
-    assert!(n > 3, "{n}");
+    assert!(n > 4, "{n}");
     for l in &lines {
         assert!(l.contains(" -> "), "{l}");
         assert!(l.contains("| keep: "), "{l}");
@@ -99,11 +99,12 @@ fn rules_lists_one_line_per_rule() {
     }
     assert!(lines[0].starts_with("道具が言 / 道具は言 -> "));
     assert!(
-        lines[n - 3].starts_with("(日本語の文と、"),
+        lines[n - 4].starts_with("(日本語の文と、"),
         "{}",
-        lines[n - 3]
+        lines[n - 4]
     );
-    assert!(lines[n - 2].starts_with("作業の名詞 + していない / "));
+    assert!(lines[n - 3].starts_with("作業の名詞 + していない / "));
+    assert!(lines[n - 2].starts_with("主語の助詞 (が、は、も) の無い句の「数え、」「数えて」 -> "));
     assert!(lines[n - 1].starts_with("(前後に漢字もカタカナも無く、"));
 }
 

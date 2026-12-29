@@ -9,6 +9,7 @@ mod rules;
 mod scan;
 mod single;
 mod source;
+mod subject;
 mod words;
 
 use std::io::{Read, Write};
@@ -243,7 +244,7 @@ fn check(out: &mut impl Write, opts: CheckOptions) -> Result<i32, String> {
             (text, layout)
         }
     };
-    // 本文を 1 度だけ解析し、語の規則、混在、否定構文、漢字 1 字の語の 4 つの検査で使う
+    // 本文を 1 度だけ解析し、語の規則、混在、否定構文、主語のない動詞、漢字 1 字の語の 5 つの検査で使う
     let doc = scan::Document::parse(&body);
     let units = mixed::prose_units(&doc, &layout);
     let output = opts.output;
@@ -252,7 +253,7 @@ fn check(out: &mut impl Write, opts: CheckOptions) -> Result<i32, String> {
     // 足す案内を並べないためである
     let ruled: std::collections::HashSet<(usize, usize)> =
         word_hits.iter().map(|h| (h.line, h.col)).collect();
-    // 語の規則、混在、否定構文、漢字 1 字の語のヒットを、行と列の順に並べる (同じ位置なら語の規則が先)
+    // 語の規則、混在、否定構文、主語のない動詞、漢字 1 字の語のヒットを、行と列の順に並べる (同じ位置なら語の規則が先)
     let mut hits: Vec<(usize, usize, String)> = word_hits
         .iter()
         .map(|h| (h.line, h.col, h.render()))
@@ -264,6 +265,12 @@ fn check(out: &mut impl Write, opts: CheckOptions) -> Result<i32, String> {
         .chain(
             negative::scan_units(&units, prose)
                 .iter()
+                .map(|h| (h.line, h.col, h.render())),
+        )
+        .chain(
+            subject::scan_units(&units)
+                .iter()
+                .filter(|_| prose == negative::Prose::Document)
                 .map(|h| (h.line, h.col, h.render())),
         )
         .chain(

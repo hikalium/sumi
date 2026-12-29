@@ -8,12 +8,13 @@ pub const BODY: &str = include_str!("../prompt/rewrite.md");
 /// プロンプトとヒットの行を分ける見出し。呼び出し側はこの行より後をヒットの行として読める。
 pub const HITS_HEADING: &str = "## 検出結果";
 
-/// 規則の一覧の各行。語句の規則の後に、混在、否定構文、漢字 1 字の語の検査を 1 行ずつ並べる。`--rules` の出力と
-/// 改善プロンプトの規則の一覧が、この 1 か所で組んだ行を使う。
+/// 規則の一覧の各行。語句の規則の後に、混在、否定構文、主語のない動詞、漢字 1 字の語の検査を 1 行ずつ
+/// 並べる。`--rules` の出力と改善プロンプトの規則の一覧が、この 1 か所で組んだ行を使う。
 pub fn rule_lines(rules: &[Rule]) -> Vec<String> {
     let mut lines: Vec<String> = rules.iter().map(Rule::render_line).collect();
     lines.push(crate::mixed::render_line());
     lines.push(crate::negative::render_line());
+    lines.push(crate::subject::render_line());
     lines.push(crate::single::render_line());
     lines
 }
@@ -48,6 +49,7 @@ mod tests {
         }
         assert!(out.contains(&format!("- {}\n", crate::mixed::render_line())));
         assert!(out.contains(&format!("- {}\n", crate::negative::render_line())));
+        assert!(out.contains(&format!("- {}\n", crate::subject::render_line())));
         assert!(out.ends_with(&format!("- {}\n", crate::single::render_line())));
     }
 

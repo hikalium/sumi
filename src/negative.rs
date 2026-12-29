@@ -603,36 +603,53 @@ fn boundary(chars: &[char], k: usize) -> bool {
     matches!(c, '。' | '！' | '？' | '!' | '?' | ';' | '；')
 }
 
+/// 1 つの文。空白を除いた可視の文字の列と、各文字の元の位置 (行、列) である。
+pub(crate) struct Sentence {
+    pub chars: Vec<char>,
+    pub pos: Vec<(usize, usize)>,
+}
+
+/// 1 つの単位を文に割る。引用とコードは区切りの印 '\u{0}' に書き換える。主語のない動詞の検査
+/// (src/subject.rs) も同じ割り方を使う。
+pub(crate) fn sentences(unit: &[Cell]) -> Vec<Sentence> {
+    let mut chars = Vec::new();
+    let mut pos = Vec::new();
+    for cell in unit {
+        if cell.c.is_whitespace() {
+            continue;
+        }
+        chars.push(if cell.hidden { '\u{0}' } else { cell.c });
+        pos.push((cell.line, cell.col));
+    }
+    let mut out = Vec::new();
+    let mut start = 0;
+    for k in 0..=chars.len() {
+        if k < chars.len() && !boundary(&chars, k) {
+            continue;
+        }
+        out.push(Sentence {
+            chars: chars[start..k].to_vec(),
+            pos: pos[start..k].to_vec(),
+        });
+        start = k + 1;
+    }
+    out
+}
+
 /// 本文の単位 (`mixed::prose_units` が作る) を検査する。空白を挟む表記にも同じ判定を適用し、位置は
 /// 元の本文で返す。
 pub fn scan_units(units: &[Vec<Cell>], prose: Prose) -> Vec<Hit> {
     let mut hits = Vec::new();
     for unit in units {
-        // 可視の文字だけを、元の位置を保って並べる。引用とコードは区切りの印 '\u{0}' に書き換える
-        let mut chars = Vec::new();
-        let mut pos = Vec::new();
-        for cell in unit {
-            if cell.c.is_whitespace() {
-                continue;
-            }
-            chars.push(if cell.hidden { '\u{0}' } else { cell.c });
-            pos.push((cell.line, cell.col));
-        }
-        let mut start = 0;
-        for k in 0..=chars.len() {
-            if k < chars.len() && !boundary(&chars, k) {
-                continue;
-            }
-            let s = &chars[start..k];
-            if let Some((a, b)) = find(s, prose) {
-                let (line, col) = pos[start + a];
+        for Sentence { chars: s, pos } in sentences(unit) {
+            if let Some((a, b)) = find(&s, prose) {
+                let (line, col) = pos[a];
                 hits.push(Hit {
                     line: line + 1,
                     col: col + 1,
                     excerpt: s[a..b].iter().collect(),
                 });
             }
-            start = k + 1;
         }
     }
     hits
