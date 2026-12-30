@@ -533,13 +533,6 @@ pub static REWRITE: &[Rewrite] = &[
         note: None,
     },
     Rewrite {
-        avoid: &["台帳"],
-        write: &["テーブル"],
-        when: Some("ハーネスがレコード群として管理するファイルを指す場合"),
-        keep: &[],
-        note: None,
-    },
-    Rewrite {
         avoid: &["就く", "就ける"],
         write: &["バインドされる", "バインドできる"],
         when: Some("エージェントをタスクへ割り当てることを指す場合"),
