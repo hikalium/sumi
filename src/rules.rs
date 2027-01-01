@@ -22,7 +22,7 @@ pub struct Rule {
 }
 
 impl Rule {
-    /// `--rules` の 1 行。avoid、write、keep、note が読める形。note の改行は空白に潰す。
+    /// `--rules` の 1 行。avoid、write、keep、note と必要な scope を出す。note の改行は空白に潰す。
     pub fn render_line(&self) -> String {
         let keep = if self.keep.is_empty() {
             "-".to_string()
@@ -33,12 +33,18 @@ impl Rule {
             Some(n) => n.split('\n').map(str::trim).collect::<Vec<_>>().join(" "),
             None => "-".to_string(),
         };
+        let scope = if self.avoid == crate::repository::FORBIDDEN_TERMS {
+            " | scope: repository"
+        } else {
+            ""
+        };
         format!(
-            "{} -> {} | keep: {} | note: {}",
+            "{} -> {} | keep: {} | note: {}{}",
             self.avoid.join(" / "),
             self.write.join(" / "),
             keep,
-            note.trim()
+            note.trim(),
+            scope
         )
     }
 }
@@ -4042,6 +4048,14 @@ pub static RULES: &[Rule] = &[
             "鍵盤の白鍵を押す。",
             "「鍵」は避ける語である。",
         ],
+    },
+    Rule {
+        avoid: crate::repository::FORBIDDEN_TERMS,
+        write: &["参照元", "編集元", "基準となる文書"],
+        keep: &[],
+        note: Some("何を参照し、どこを編集するかを具体的に書く。"),
+        bad: &["正本を更新する。"],
+        good: &["基準となる文書を更新する。"],
     },
 ];
 

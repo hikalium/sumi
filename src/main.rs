@@ -5,6 +5,7 @@ mod install;
 mod mixed;
 mod negative;
 mod prompt;
+mod repository;
 mod rules;
 mod scan;
 mod single;
@@ -44,6 +45,7 @@ usage: sumi [--file PATH] [--lang markdown|rust|lean|html] [--check-only | --sil
                       --check-only or --silent. Stdin produces no fallback notice.
                       --file, --lang, --check-only and --silent may be combined.
   sumi --rules        List the bundled rules, one per line (avoid -> write | keep | note).
+                      Repository-wide terms append ' | scope: repository'.
                       Includes structural checks for mixed Japanese and English prose,
                       the operator-prohibited Japanese negative constructions and
                       single-kanji words that are not on the allowed list.

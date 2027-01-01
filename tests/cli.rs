@@ -3,6 +3,9 @@
 use std::io::Write;
 use std::process::{Command, Stdio};
 
+#[path = "../src/repository.rs"]
+mod repository;
+
 struct Run {
     code: i32,
     stdout: String,
@@ -106,6 +109,30 @@ fn rules_lists_one_line_per_rule() {
     assert!(lines[n - 3].starts_with("作業の名詞 + していない / "));
     assert!(lines[n - 2].starts_with("主語の助詞 (が、は、も) の無い句の「数え、」「数えて」 -> "));
     assert!(lines[n - 1].starts_with("(前後に漢字もカタカナも無く、"));
+}
+
+#[test]
+fn repository_rule_has_one_scope_marker_and_detects_the_same_terms() {
+    let listed = sumi(&["--rules"], b"");
+    assert_eq!(listed.code, 0);
+    let scoped: Vec<_> = listed
+        .stdout
+        .lines()
+        .filter(|line| line.ends_with(" | scope: repository"))
+        .collect();
+    assert_eq!(scoped.len(), 1);
+    assert!(scoped[0].starts_with(&format!("{} -> ", repository::FORBIDDEN_TERMS.join(" / "))));
+    for term in repository::FORBIDDEN_TERMS {
+        let found = sumi(
+            &["--check-only"],
+            format!("{term}を更新する。\n").as_bytes(),
+        );
+        assert_eq!(found.code, 1);
+        assert_eq!(
+            found.stdout,
+            format!("1:1: 「{term}」-> 参照元 / 編集元 / 基準となる文書\n")
+        );
+    }
 }
 
 #[test]
